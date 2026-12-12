@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Dharma Library</title>
+<meta name="theme-color" content="#eaf4fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1a24" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dharma Library">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* VOICE: calm, light, a reading room — few hues, air, fine detail
+   IDEA: a library catalogue drawer opening onto the page of a book
+   PICTURE: the search itself, then passages set like book pages with a saffron margin rule
+   COLOUR and TYPE: light sky blue, white cards, deep blue accents; Iowan/Georgia for book text, system font for controls
+   LAYOUT: one calm column (max 760px); sticky search on scroll; cards stack on phones */
+:root{color-scheme:light dark;--bg:light-dark(#eaf4fc,#0f1a24);--card:light-dark(#ffffff,#172633);--ink:light-dark(#1d2a38,#e4eef7);--muted:light-dark(#5f7183,#8fa5b8);--line:light-dark(#cfe2f2,#26394a);--maroon:light-dark(#2f7fc1,#7cc0f5);--saffron:light-dark(#7ab8ea,#4b8fc8);--mark:light-dark(#cfe8ff,#1f4a6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+button,select,input{font:inherit;color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:32px 0 8px}
+h1{font:600 clamp(30px,6vw,42px)/1.05 "Iowan Old Style",Georgia,serif;margin:0;color:var(--maroon);text-wrap:balance}
+.sub{color:var(--muted);font-size:14px;margin-top:6px;min-height:1.4em}
+</style>
+<div class="wrap">
+  <header>
+    <h1>My Dharma Library</h1>
+    <div class="sub" id="sub">Opening your library…</div>
+  </header>
+</div>
+
+<style>
+#setup{display:none;margin:20px 0;padding:24px;background:var(--card);border:1px solid var(--line);border-radius:16px;border-left:5px solid var(--saffron)}
+#setup h2{font:600 22px/1.2 "Iowan Old Style",Georgia,serif;margin:0 0 8px}
+#setup ol{padding-left:1.2em;margin:10px 0 18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.btn.primary{background:var(--maroon);border-color:var(--maroon);color:#fff}
+:root:not([data-theme=light]) .btn.primary{color:light-dark(#fff,#0f1a24)}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--saffron);outline-offset:2px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:14px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--saffron);transition:width .2s}
+.note{font-size:14px;color:var(--muted);margin-top:10px}
+</style>
+<div class="wrap">
+  <section id="setup">
+    <h2 id="setupTitle">Import your library</h2>
+    <p id="setupText">Your books stay on this device. The library file is made on your Mac and kept in iCloud Drive. Tip: in Safari tap Share › <b>Add to Home Screen</b> first, then open the library from that icon and import there.</p>
+    <ol id="setupSteps">
+      <li>On the Mac, run <b>Make Phone Pack</b> (in the dharma-library folder).</li>
+      <li>Here, tap <b>Choose library file</b> and pick <b>iCloud Drive › Dharma Library › Dharma Library.dlpack</b>.</li>
+    </ol>
+    <label class="btn primary" for="file">Choose library file</label>
+    <input type="file" id="file" hidden>
+    <div class="bar" id="bar"><i></i></div>
+    <div class="note" id="setupNote"></div>
+  </section>
+</div>
+
+<style>
+#searchArea{display:none;position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 12px;border-bottom:1px solid transparent}
+#searchArea.stuck{border-bottom-color:var(--line)}
+.q{display:flex;gap:8px}
+.q input{flex:1;font-size:17px;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.filters select{min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:15px;max-width:100%}
+#book{flex:1 1 220px}
+</style>
+<div class="wrap">
+  <form id="searchArea" role="search">
+    <div class="q">
+      <input type="search" id="q" enterkeyhint="search" autocomplete="off" placeholder="An idea, a question, or &quot;exact words&quot;">
+      <button class="btn primary" type="submit">Search</button>
+    </div>
+    <div class="filters">
+      <select id="lang" aria-label="Language"><option value="">English + German</option><option value="en">English</option><option value="de">German</option></select>
+      <select id="book" aria-label="Book"><option value="">All books</option></select>
+      <select id="mode" aria-label="Search type"><option value="both">Meaning + words</option><option value="meaning">Meaning only</option><option value="exact">Exact words only</option></select>
+    </div>
+  </form>
+</div>
+
+<style>
+main{padding:4px 0 60px}
+.status{color:var(--muted);font-size:14px;margin:12px 2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px 14px;margin:14px 0;border-left:4px solid var(--saffron)}
+.where{font-size:13px;line-height:1.4;color:var(--muted);margin-bottom:10px}
+.where b{color:var(--maroon);font-weight:700}
+.text{font:17px/1.65 "Iowan Old Style",Georgia,serif}
+.text p{margin:0 0 .8em;white-space:pre-line}
+.text p:last-child{margin-bottom:0}
+.text p.ctx{color:var(--muted)}
+.text p.hit{color:var(--ink);border-left:3px solid var(--maroon);margin-left:-15px;padding-left:12px}
+mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.acts button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:14px;font-weight:600}
+.empty{padding:28px 4px;color:var(--muted)}
+.empty b{color:var(--ink)}
+</style>
+<div class="wrap">
+  <main>
+    <div class="status" id="status" aria-live="polite"></div>
+    <div id="results"></div>
+  </main>
+</div>
+
+<style>
+footer{border-top:1px solid var(--line);padding:18px 0 40px;font-size:14px;color:var(--muted);display:none}
+footer .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+footer .btn{min-height:40px;font-size:14px}
+</style>
+<div class="wrap">
+  <footer id="foot">
+    <div id="footInfo"></div>
+    <div class="row">
+      <label class="btn" for="file">Replace library</label>
+      <button class="btn" id="remove" type="button">Remove from this device</button>
+      <button class="btn" id="retry" type="button" hidden>Try meaning search again</button>
+    </div>
+    <details style="margin-top:14px"><summary>Details</summary><pre id="diary" style="white-space:pre-wrap;font-size:12px"></pre></details>
+  </footer>
+</div>
+
+<script type="module">
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+const MODEL = 'Xenova/multilingual-e5-small';
+
+let pack = null;        // {blob, entries}
+let lib = null;         // {books, heads, p}
+let vec = null, scales = null, dim = 384, normed = null;
+let embedder = null, modelState = 'none';   // none | loading | ready | failed
+let terms = [];
+
+/* ---------- small diary for troubleshooting (shown under "Details") ---------- */
+function log(m) {
+  try {
+    const l = JSON.parse(localStorage.getItem('dl-log') || '[]');
+    l.push(new Date().toLocaleTimeString() + ' ' + m);
+    localStorage.setItem('dl-log', JSON.stringify(l.slice(-15)));
+  } catch {}
+}
+// If the page was closed while the model was loading, the phone ran out of memory:
+// don't try again automatically, use exact-word search instead.
+const crashFlag = () => { try { return localStorage.getItem('dl-model-crash') === '1'; } catch { return false; } };
+const setCrash = v => { try { v ? localStorage.setItem('dl-model-crash', v) : localStorage.removeItem('dl-model-crash'); } catch {} };
+
+/* ---------- storage (IndexedDB) ---------- */
+function idb() {
+  return new Promise((ok, no) => {
+    const r = indexedDB.open('dharma-library', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('files');
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  });
+}
+async function idbGet(k) { const d = await idb(); return new Promise((ok, no) => { const r = d.transaction('files').objectStore('files').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+async function idbPut(k, v) { const d = await idb(); return new Promise((ok, no) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').put(v, k); t.oncomplete = ok; t.onerror = () => no(t.error); t.onabort = () => no(t.error); }); }
+async function idbDel(k) { const d = await idb(); return new Promise(ok => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').delete(k); t.oncomplete = ok; t.onerror = ok; }); }
+
+/* ---------- reading the pack ---------- */
+async function openPack(blob) {
+  const head = new DataView(await blob.slice(0, 12).arrayBuffer());
+  const magic = new TextDecoder().decode(await blob.slice(0, 8).arrayBuffer());
+  if (magic !== 'DLPACK1\n') throw new Error('This is not a Dharma Library file.');
+  const hlen = head.getUint32(8, true);
+  const header = JSON.parse(new TextDecoder().decode(await blob.slice(12, 12 + hlen).arrayBuffer()));
+  const base = 12 + hlen, entries = {};
+  for (const e of header.entries) entries[e.name] = blob.slice(base + e.offset, base + e.offset + e.size);
+  const gz = entries['library.json.gz'].stream().pipeThrough(new DecompressionStream('gzip'));
+  lib = JSON.parse(await new Response(gz).text());
+  vec = new Int8Array(await entries['vectors.i8'].arrayBuffer());
+  scales = new Float32Array(await entries['scales.f32'].arrayBuffer());
+  dim = header.dim; normed = null; pack = { blob, entries };
+  embedder = null; modelState = entries['model/onnx/model_quantized.onnx'] ? 'none' : 'failed';
+}
+
+/* ---------- search model (runs on this device) ---------- */
+let loading = null;
+async function loadModel() {
+  if (modelState === 'ready' || modelState === 'failed') return;
+  if (crashFlag()) { modelState = 'failed'; showInfo(); return; }
+  if (modelState === 'loading') return loading;
+  modelState = 'loading'; showInfo();
+  loading = (async () => {
+    try {
+      const { env, pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1/dist/transformers.min.js');
+      env.allowLocalModels = false;
+      env.allowRemoteModels = true;   // files are answered from the library file below; nothing is downloaded
+      env.useBrowserCache = false;
+      env.useCustomCache = true;
+      env.customCache = {   // the model files come out of the library file
+        async match(key) {
+          const name = String(key).split(/resolve\/main\/|multilingual-e5-small\//).pop();
+          const part = pack && pack.entries['model/' + name];
+          return part ? new Response(part, { headers: { 'content-length': String(part.size) } }) : undefined;
+        },
+        async put() {}
+      };
+      env.backends.onnx.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/dist/';
+      env.backends.onnx.wasm.numThreads = 1;
+      setCrash('1'); log('model loading');
+      embedder = await pipeline('feature-extraction', MODEL, {
+        dtype: 'q8', device: 'wasm',
+        session_options: { enableCpuMemArena: false, enableMemPattern: false }
+      });
+      setCrash(''); log('model ready');
+      modelState = 'ready';
+    } catch (err) {
+      console.error(err); setCrash(''); log('model failed: ' + err.message); modelState = 'failed';
+    }
+    showInfo();
+  })();
+  return loading;
+}
+
+async function embed(q) {
+  const out = await embedder('query: ' + q, { pooling: 'mean', normalize: true });
+  return out.data;
+}
+
+/* ---------- search ---------- */
+function allowed() {
+  const lang = $('#lang').value, book = $('#book').value;
+  return lib.books.map((b, i) => (!lang || b.language === lang) && (book === '' || +book === i));
+}
+
+function exact(q, ok, n) {
+  if (!normed) normed = lib.p.t.map(norm);
+  const phrase = /^".+"$/.test(q.trim());
+  const words = phrase ? [norm(q.trim().slice(1, -1))] : (norm(q).match(/[\p{L}\p{N}'’-]+/gu) || []);
+  if (!words.length) return [];
+  const res = words.map(w => new RegExp('(^|[^\\p{L}\\p{N}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[^\\p{L}\\p{N}])', 'gu'));
+  const hits = [];
+  for (let i = 0; i < normed.length; i++) {
+    if (!ok[lib.p.b[i]]) continue;
+    let score = 0, all = true;
+    for (const re of res) { const m = normed[i].match(re); if (!m) { all = false; break; } score += m.length; }
+    if (all) hits.push([i, score / Math.sqrt(normed[i].length)]);
+  }
+  return hits.sort((a, b) => b[1] - a[1]).slice(0, n).map(h => h[0]);
+}
+
+function meaning(e, ok, n) {
+  const N = scales.length, top = [];
+  for (let i = 0; i < N; i++) {
+    if (!ok[lib.p.b[i]]) continue;
+    let s = 0; const o = i * dim;
+    for (let j = 0; j < dim; j++) s += vec[o + j] * e[j];
+    s *= scales[i];
+    if (top.length < n) { top.push([i, s]); if (top.length === n) top.sort((a, b) => b[1] - a[1]); }
+    else if (s > top[n - 1][1]) { top[n - 1] = [i, s]; top.sort((a, b) => b[1] - a[1]); }
+  }
+  return top.sort((a, b) => b[1] - a[1]).map(t => t[0]);
+}
+
+async function search(ev) {
+  ev && ev.preventDefault();
+  const q = $('#q').value.trim();
+  if (!q || !lib) return;
+  $('#q').blur();
+  let mode = $('#mode').value;
+  terms = (q.match(/"[^"]+"|[\p{L}\p{N}'’-]+/gu) || []).map(t => t.replace(/"/g, '')).filter(t => t.length > 2);
+  $('#results').innerHTML = '';
+  status('Searching…');
+  const ok = allowed(), lists = [];
+  if (mode !== 'exact') {
+    if (modelState !== 'ready') { status('Getting meaning search ready (first time takes a moment)…'); await loadModel(); }
+    if (modelState === 'ready') lists.push(meaning(await embed(q), ok, 40));
+    else if (mode === 'meaning') mode = 'exact';
+  }
+  if (mode !== 'meaning') lists.push(exact(q, ok, 40));
+  const score = new Map();
+  for (const l of lists) l.forEach((id, r) => score.set(id, (score.get(id) || 0) + 1 / (60 + r)));
+  const best = [...score].sort((a, b) => b[1] - a[1]).slice(0, 15).map(x => x[0]);
+  const note = modelState === 'failed' ? ' · exact words only on this device' : '';
+  status(best.length ? `${best.length} passages${note}` : 'Nothing found. Try other words, or another search type.');
+  $('#results').innerHTML = best.map(card).join('');
+  window.scrollTo({ top: 0 });
+}
+
+/* ---------- showing passages ---------- */
+const P = i => ({ i, book: lib.books[lib.p.b[i]], chapter: lib.p.h[i] >= 0 ? lib.heads[lib.p.h[i]] : '', text: lib.p.t[i] });
+function highlight(t) {
+  let h = esc(t);
+  for (const w of terms) h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'giu'), '<mark>$1</mark>');
+  return h;
+}
+const paras = (t, cls = '') => t.split(/\n\n/).map(x => `<p class="${cls}">${highlight(x)}</p>`).join('');
+function card(i) {
+  const p = P(i);
+  return `<article class="card" id="c${i}">
+    <div class="where"><b>${esc(p.book.title)}</b>${p.chapter ? ' · ' + esc(p.chapter) : ''} · ${esc(p.book.language.toUpperCase())}</div>
+    <div class="text">${paras(p.text)}</div>
+    <div class="acts">
+      <button type="button" data-act="ctx" data-i="${i}">More context</button>
+      <button type="button" data-act="sec" data-i="${i}">Whole section</button>
+      <button type="button" data-act="copy" data-i="${i}">Copy quote</button>
+    </div></article>`;
+}
+function around(i, whole) {
+  const b = lib.p.b[i], sec = lib.p.sec[i];
+  let lo = i, hi = i;
+  if (whole) {
+    while (lo > 0 && lib.p.b[lo - 1] === b && lib.p.sec[lo - 1] === sec) lo--;
+    while (hi < lib.p.b.length - 1 && lib.p.b[hi + 1] === b && lib.p.sec[hi + 1] === sec) hi++;
+  } else {
+    for (let k = 0; k < 2 && lo > 0 && lib.p.b[lo - 1] === b; k++) lo--;
+    for (let k = 0; k < 2 && hi < lib.p.b.length - 1 && lib.p.b[hi + 1] === b; k++) hi++;
+  }
+  const out = [];
+  for (let k = lo; k <= hi; k++) out.push(paras(lib.p.t[k], k === i ? 'hit' : 'ctx'));
+  $(`#c${i} .text`).innerHTML = out.join('');
+}
+async function copy(i, btn) {
+  const p = P(i), sel = String(getSelection()).trim();
+  const inCard = sel && $(`#c${i}`).contains(getSelection().anchorNode);
+  const txt = `${inCard ? sel : p.text}\n\n— ${p.book.author || 'Geshe Kelsang Gyatso'}, ${p.book.title}${p.chapter ? ', ' + p.chapter : ''}`;
+  try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copied ✓'; }
+  catch { btn.textContent = 'Select the text to copy'; }
+  setTimeout(() => btn.textContent = 'Copy quote', 1800);
+}
+
+/* ---------- screens ---------- */
+function status(t) { $('#status').textContent = t; }
+function showInfo() {
+  if (!lib) return;
+  const n = lib.books.length, en = lib.books.filter(b => b.language === 'en').length;
+  const m = { none: '', loading: ' · preparing meaning search…', ready: ' · meaning search ready', failed: ' · exact-word search' }[modelState];
+  $('#sub').textContent = `${n} books · ${en} English, ${n - en} German${m}`;
+  $('#footInfo').textContent = `Library file from ${lib.created || 'unknown date'}, stored only on this device.`
+    + (modelState === 'failed' && crashFlag() ? ' Meaning search needed more memory than this device had free, so it is switched off here; exact-word search works.' : '');
+  $('#retry').hidden = !(modelState === 'failed' && crashFlag());
+  try { $('#diary').textContent = JSON.parse(localStorage.getItem('dl-log') || '[]').join('\n') + `\n${navigator.userAgent}`; } catch {}
+}
+function showLibrary() {
+  $('#setup').style.display = 'none';
+  $('#searchArea').style.display = 'block';
+  $('#foot').style.display = 'block';
+  const sel = $('#book');
+  sel.length = 1;
+  lib.books.forEach((b, i) => sel.add(new Option(`${b.title} (${b.language.toUpperCase()})`, String(i))));
+  showInfo();
+  status('');
+  $('#results').innerHTML = `<div class="empty">Ask in your own words — <b>how to stay calm when criticized</b>, <b>Gleichmut entwickeln</b> — or put words in "quotes" to find them exactly.</div>`;
+}
+function showSetup(note = '') {
+  $('#setup').style.display = 'block';
+  $('#searchArea').style.display = 'none';
+  $('#foot').style.display = 'none';
+  $('#sub').textContent = 'Search your books on this iPhone or iPad — no Mac or internet server needed.';
+  $('#setupNote').textContent = note;
+}
+
+async function importFile(file) {
+  if (!file) return;
+  const bar = $('#bar'), fill = bar.firstElementChild;
+  showSetup(''); bar.style.display = 'block'; fill.style.width = '0';
+  $('#setupNote').textContent = `Reading ${file.name}…`;
+  try {
+    log('import ' + Math.round(file.size / 1e6) + ' MB');
+    await openPack(file);                       // reads only the small parts it needs
+    $('#setupNote').textContent = 'Saving on this device…';
+    fill.style.width = '60%';
+    let kept = true;
+    try {
+      await idbPut('pack', file);               // the browser copies the file to disk
+      const saved = await idbGet('pack');
+      if (saved) await openPack(saved);
+      navigator.storage?.persist?.();
+    } catch (e) { kept = false; log('save failed: ' + e.message); }
+    fill.style.width = '100%';
+    try { localStorage.removeItem('dl-model-crash'); } catch {}
+    showLibrary();
+    log('import done');
+    if (!kept) status('This device could not keep the library, so it works until you close this page.');
+  } catch (err) {
+    console.error(err);
+    showSetup('Could not open that file: ' + err.message);
+  } finally { bar.style.display = 'none'; $('#file').value = ''; }
+}
+
+/* ---------- wiring ---------- */
+$('#file').addEventListener('change', e => importFile(e.target.files[0]));
+$('#searchArea').addEventListener('submit', search);
+$('#results').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const i = +b.dataset.i;
+  if (b.dataset.act === 'ctx') around(i, false);
+  else if (b.dataset.act === 'sec') around(i, true);
+  else copy(i, b);
+});
+$('#retry').addEventListener('click', () => { setCrash(''); modelState = 'none'; showInfo(); status('Meaning search will be tried on your next search.'); });
+$('#remove').addEventListener('click', async e => {
+  const b = e.currentTarget;
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to remove'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Remove from this device'; }, 4000); return; }
+  await idbDel('pack'); lib = pack = null; $('#results').innerHTML = ''; status(''); showSetup('Removed. Import the file again whenever you like.');
+});
+new IntersectionObserver(([en]) => $('#searchArea').classList.toggle('stuck', !en.isIntersecting)).observe($('header'));
+
+async function selfCheck() {   // open the page with #check to test this device
+  const r = [];
+  try { await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1/dist/transformers.min.js'); r.push('library ok'); } catch (e) { r.push('library: ' + e.message); }
+  try { const w = await fetch('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/dist/ort-wasm-simd-threaded.asyncify.wasm'); await WebAssembly.compile(await w.arrayBuffer()); r.push('engine ok'); } catch (e) { r.push('engine: ' + e.message); }
+  try { await idbPut('probe', new Blob([new Uint8Array(1e6)])); await idbDel('probe'); r.push('storage ok'); } catch (e) { r.push('storage: ' + e.message); }
+  status('Check: ' + r.join(' · '));
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => log('offline cache: ' + e.message));
+
+(async () => {
+  if (location.hash === '#check') selfCheck();
+  try {
+    const blob = await idbGet('pack');
+    if (blob) { log('opened'); await openPack(blob); if (crashFlag()) modelState = 'failed'; showLibrary(); return; }
+  } catch (e) { console.warn(e); }
+  showSetup();
+})();
+}
+</script>
+</body>
+</html>
